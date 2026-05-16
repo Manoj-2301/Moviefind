@@ -1,0 +1,56 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "A movie saved to user's watchlist",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "integer" },
+        "title": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "year": { "type": "integer" },
+        "rating": { "type": "number" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["movieId", "addedAt"]
+    },
+    "Rating": {
+      "title": "User Rating",
+      "description": "User's personal rating for a movie",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "integer" },
+        "rating": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["movieId", "rating", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profile document"
+    },
+    "users/{userId}/watchlist/{movieId}": {
+      "schema": "WatchlistItem",
+      "description": "Subcollection for user's watchlist"
+    },
+    "users/{userId}/ratings/{movieId}": {
+      "schema": "Rating",
+      "description": "Subcollection for user's movie ratings"
+    }
+  }
+}

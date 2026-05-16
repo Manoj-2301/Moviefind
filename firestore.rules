@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity validation blueprints
+    function isValidWatchlistItem(data) {
+      return data.keys().hasAll(['id', 'title', 'posterUrl', 'year', 'rating', 'addedAt']) &&
+             data.id is int &&
+             data.title is string && data.title.size() <= 200 &&
+             data.posterUrl is string && data.posterUrl.size() < 1024 &&
+             data.year is int &&
+             data.rating is number &&
+             data.addedAt == request.time;
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll(['movieId', 'rating', 'updatedAt']) &&
+             data.movieId is int &&
+             data.rating is int && data.rating >= 0 && data.rating <= 10 &&
+             data.updatedAt == request.time;
+    }
+
+    // User Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create, update: if isOwner(userId) && 
+                              incoming().keys().hasAll(['uid', 'email']) &&
+                              incoming().uid == userId;
+      
+      // Watchlist subcollection
+      match /watchlist/{movieId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidWatchlistItem(incoming());
+        allow update: if isOwner(userId) && isValidWatchlistItem(incoming()) && 
+                        incoming().id == existing().id;
+        allow delete: if isOwner(userId);
+      }
+
+      // Ratings subcollection
+      match /ratings/{movieId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

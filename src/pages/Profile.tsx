@@ -85,21 +85,31 @@ export default function Profile() {
 
   const handleSaveProfile = async (newData: Partial<typeof profileData>) => {
     if (!user) return;
+    
+    // Update local state immediately for snappy UI
+    setProfileData(prev => ({ ...prev, ...newData }));
     setIsSaving(true);
+
     try {
       const docRef = doc(db, 'users', user.uid);
-      await setDoc(docRef, { ...profileData, ...newData }, { merge: true });
+      // Only save the changed fields to Firestore
+      await setDoc(docRef, newData, { merge: true });
       
       // If display name or photo changed, update Firebase Auth too
+      // Note: Firebase Auth's photoURL usually expects a URL. Large base64 strings might fail.
       if (newData.displayName || newData.photoURL) {
-        await updateProfile(user, {
-          displayName: newData.displayName || profileData.displayName,
-          photoURL: newData.photoURL || profileData.photoURL
-        });
+        try {
+          await updateProfile(user, {
+            displayName: newData.displayName || profileData.displayName || user.displayName || "",
+            photoURL: newData.photoURL || profileData.photoURL || user.photoURL || ""
+          });
+        } catch (authError) {
+          console.warn("Auth profile update skipped/failed (likely base64 too large), but Firestore was updated:", authError);
+        }
       }
       return true;
     } catch (error) {
-      console.error("Error saving profile:", error);
+      console.error("Error saving profile to Firestore:", error);
       return false;
     } finally {
       setIsSaving(false);

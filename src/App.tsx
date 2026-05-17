@@ -7,6 +7,10 @@ import CastDetails from './pages/CastDetails';
 import SearchPage from './pages/Search';
 import WatchlistPage from './pages/Watchlist';
 import Sponsorship from './pages/Sponsorship';
+import AboutUs from './pages/AboutUs';
+import Contact from './pages/Contact';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import Sitemap from './pages/Sitemap';
 import ScrollToTop from './components/ScrollToTop';
 import SmoothScroll from './components/SmoothScroll';
 import { AnimatePresence } from 'motion/react';
@@ -34,6 +38,10 @@ export default function App() {
                   <Route path="search" element={<SearchPage />} />
                   <Route path="watchlist" element={<WatchlistPage />} />
                   <Route path="sponsorship" element={<Sponsorship />} />
+                  <Route path="about" element={<AboutUs />} />
+                  <Route path="contact" element={<Contact />} />
+                  <Route path="privacy" element={<PrivacyPolicy />} />
+                  <Route path="sitemap" element={<Sitemap />} />
                 </Route>
               </Routes>
             </AnimatePresence>

@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import { motion } from 'motion/react';
 
@@ -6,7 +6,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen bg-background selection:bg-brand/30 selection:text-brand">
       <Navbar />
-      <main className="pt-20">
+      <main className="pt-16">
         <Outlet />
       </main>
 
@@ -30,19 +30,19 @@ export default function Layout() {
           <div>
             <h4 className="text-white font-bold mb-6">Explore</h4>
             <ul className="space-y-4 text-white/40 text-sm">
-              <li><a href="#" className="hover:text-brand transition-colors">Popular Movies</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">TV Shows</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">New Arrivals</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">Genres</a></li>
+              <li><Link to="/browse" className="hover:text-brand transition-colors">Popular Movies</Link></li>
+              <li><Link to="/browse" className="hover:text-brand transition-colors">TV Shows</Link></li>
+              <li><Link to="/browse" className="hover:text-brand transition-colors">New Arrivals</Link></li>
+              <li><Link to="/browse" className="hover:text-brand transition-colors">Genres</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="text-white font-bold mb-6">Support</h4>
             <ul className="space-y-4 text-white/40 text-sm">
-              <li><a href="#" className="hover:text-brand transition-colors">About Us</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">Contact</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">Privacy Policy</a></li>
-              <li><a href="#" className="hover:text-brand transition-colors">Sitemap</a></li>
+              <li><Link to="/about" className="hover:text-brand transition-colors">About Us</Link></li>
+              <li><Link to="/contact" className="hover:text-brand transition-colors">Contact</Link></li>
+              <li><Link to="/privacy" className="hover:text-brand transition-colors">Privacy Policy</Link></li>
+              <li><Link to="/sitemap" className="hover:text-brand transition-colors">Sitemap</Link></li>
             </ul>
           </div>
         </div>

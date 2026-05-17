@@ -54,6 +54,13 @@ export default function Navbar() {
                     exit={{ opacity: 0, y: 10 }}
                     className="absolute top-full right-0 mt-2 w-48 glass-dark border border-white/10 rounded-lg p-2 shadow-2xl"
                   >
+                    <Link 
+                      to="/profile"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded text-sm text-white/70 hover:bg-white/10 hover:text-brand transition-all"
+                    >
+                      <UserIcon className="w-4 h-4" /> My Profile
+                    </Link>
                     <button 
                       onClick={() => {
                         logout();
@@ -117,6 +124,13 @@ export default function Navbar() {
               </div>
             )}
 
+            <Link 
+              to="/profile" 
+              onClick={() => setIsMenuOpen(false)}
+              className="text-white font-bold text-lg hover:text-brand transition-colors"
+            >
+              My Profile
+            </Link>
             <Link 
               to="/" 
               onClick={() => setIsMenuOpen(false)}

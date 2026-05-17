@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Search, Play, Users, Globe, Menu as MenuIcon, X, Bookmark, LogIn, LogOut, User as UserIcon } from 'lucide-react';
+import { Search, Play, Users, Globe, Menu as MenuIcon, X, Bookmark, LogIn, LogOut, User as UserIcon, Shield } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { useWatchlist } from '../context/WatchlistContext';
@@ -61,6 +61,15 @@ export default function Navbar() {
                     >
                       <UserIcon className="w-4 h-4" /> My Profile
                     </Link>
+                    {user.email === 'mt398401@gmail.com' && (
+                      <Link 
+                        to="/admin"
+                        onClick={() => setShowProfileMenu(false)}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded text-sm text-white/70 hover:bg-white/10 hover:text-brand transition-all"
+                      >
+                        <Shield className="w-4 h-4" /> Admin Hub
+                      </Link>
+                    )}
                     <button 
                       onClick={() => {
                         logout();
@@ -131,6 +140,15 @@ export default function Navbar() {
             >
               My Profile
             </Link>
+            {user?.email === 'mt398401@gmail.com' && (
+              <Link 
+                to="/admin" 
+                onClick={() => setIsMenuOpen(false)}
+                className="text-white font-bold text-lg hover:text-brand transition-colors"
+              >
+                Admin Hub
+              </Link>
+            )}
             <Link 
               to="/" 
               onClick={() => setIsMenuOpen(false)}

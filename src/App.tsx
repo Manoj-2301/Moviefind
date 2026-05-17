@@ -12,6 +12,7 @@ import Contact from './pages/Contact';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import Sitemap from './pages/Sitemap';
 import Profile from './pages/Profile';
+import Admin from './pages/Admin';
 import ScrollToTop from './components/ScrollToTop';
 import SmoothScroll from './components/SmoothScroll';
 import { AnimatePresence } from 'motion/react';
@@ -44,6 +45,7 @@ export default function App() {
                   <Route path="privacy" element={<PrivacyPolicy />} />
                   <Route path="sitemap" element={<Sitemap />} />
                   <Route path="profile" element={<Profile />} />
+                  <Route path="admin" element={<Admin />} />
                 </Route>
               </Routes>
             </AnimatePresence>

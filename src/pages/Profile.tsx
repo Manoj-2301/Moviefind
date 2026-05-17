@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useWatchlist } from '../context/WatchlistContext';
@@ -24,21 +24,26 @@ import {
   Globe,
   Share2,
   Trash2,
-  Move
+  Move,
+  Camera,
+  X,
+  CheckCircle2,
+  Coffee,
+  Trophy,
+  Plus
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import MovieCard from '../components/MovieCard';
+import { db } from '../lib/firebase';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
 import { 
   Radar, 
   RadarChart, 
   PolarGrid, 
   PolarAngleAxis, 
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
   Tooltip,
-  Cell
 } from 'recharts';
 
 export default function Profile() {
@@ -46,38 +51,115 @@ export default function Profile() {
   const { watchlist } = useWatchlist();
   const { userRatings } = useRatings();
   const navigate = useNavigate();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Local State for interactive features
-  const [bio, setBio] = useState("Exploring the infinite multiverse of cinema, one frame at a time. High-key addicted to neo-noirs.");
-  const [isEditingBio, setIsEditingBio] = useState(false);
-  const [publicProfile, setPublicProfile] = useState(true);
-  const [notifs, setNotifs] = useState({ releases: true, platformExpiry: true });
-  const [subscriptions, setSubscriptions] = useState([
-    { id: 'netflix', name: "Netflix", logo: "N", active: true, color: "bg-red-600" },
-    { id: 'disney', name: "Disney+", logo: "D", active: true, color: "bg-blue-600" },
-    { id: 'prime', name: "Prime", logo: "P", active: false, color: "bg-cyan-500" },
-    { id: 'hbo', name: "HBO Max", logo: "H", active: true, color: "bg-purple-600" },
-  ]);
+  // Persistence State
+  const [profileData, setProfileData] = useState({
+    bio: "Exploring the infinite multiverse of cinema, one frame at a time. High-key addicted to neo-noirs.",
+    publicProfile: true,
+    notifications: { releases: true, platformExpiry: true },
+    frameId: 'none',
+    displayName: user?.displayName || "",
+    photoURL: user?.photoURL || "",
+    favoriteGenres: ['Neo-Noir', 'Cyberpunk', 'Post-Apocalyptic', 'Synthwave']
+  });
 
-  // Mock data for new features
-  const watchStats = { totalHours: 124, discovered: 89, streak: 14 };
-  
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Fetch Profile from Firestore
+  useEffect(() => {
+    if (!user) return;
+
+    const docRef = doc(db, 'users', user.uid);
+    const unsubscribe = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setProfileData(prev => ({ ...prev, ...docSnap.data() }));
+      }
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const handleSaveProfile = async (newData: Partial<typeof profileData>) => {
+    if (!user) return;
+    setIsSaving(true);
+    try {
+      const docRef = doc(db, 'users', user.uid);
+      await setDoc(docRef, { ...profileData, ...newData }, { merge: true });
+      
+      // If display name or photo changed, update Firebase Auth too
+      if (newData.displayName || newData.photoURL) {
+        await updateProfile(user, {
+          displayName: newData.displayName || profileData.displayName,
+          photoURL: newData.photoURL || profileData.photoURL
+        });
+      }
+      return true;
+    } catch (error) {
+      console.error("Error saving profile:", error);
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        handleSaveProfile({ photoURL: base64String });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const genreData = [
-    { genre: 'Sci-Fi', A: 120, fullMark: 150 },
-    { genre: 'Action', A: 98, fullMark: 150 },
-    { genre: 'Drama', A: 86, fullMark: 150 },
-    { genre: 'Thriller', A: 99, fullMark: 150 },
-    { genre: 'Comedy', A: 50, fullMark: 150 },
-    { genre: 'Horror', A: 40, fullMark: 150 },
+    { genre: 'Sci-Fi', A: 120 },
+    { genre: 'Action', A: 98 },
+    { genre: 'Drama', A: 86 },
+    { genre: 'Thriller', A: 99 },
+    { genre: 'Comedy', A: 50 },
+    { genre: 'Horror', A: 40 },
   ];
 
+  const frames = [
+    { id: 'none', name: 'Original', class: 'border-white/10' },
+    { id: 'neon', name: 'Cyber Neon', class: 'border-brand shadow-[0_0_30px_rgba(255,40,78,0.4)] ring-4 ring-brand/20' },
+    { id: 'gold', name: 'Gold Leaf', class: 'border-yellow-500 shadow-[0_0_30px_rgba(234,179,8,0.4)] ring-4 ring-yellow-500/20' },
+    { id: 'ghost', name: 'Ghost Frame', class: 'border-blue-400 shadow-[0_0_30px_rgba(96,165,250,0.4)] ring-4 ring-blue-400/20 shadow-inner' }
+  ];
+
+  const currentFrame = frames.find(f => f.id === profileData.frameId) || frames[0];
+
+  const badges = [
+    { icon: Coffee, title: "Early Bird", desc: "Watched 5+ movies before 8 AM", unlocked: true, color: "text-orange-400" },
+    { icon: Trophy, title: "Genre Master", desc: "Full Genre Radar coverage", unlocked: false, color: "text-brand" },
+    { icon: Clock, title: "Night Owl", desc: "Watched 3 movies after midnight", unlocked: true, color: "text-purple-400" },
+    { icon: Zap, title: "Speed Demon", desc: "Rated 10 movies in one hour", unlocked: true, color: "text-cyan-400" }
+  ];
+
+  // Mock data for features
+  const watchStats = { totalHours: 124, discovered: 89, streak: 14 };
+  
   const watchHistory = [
     { id: 1, title: "Interstellar", time: "2 hours ago", action: "Watched" },
     { id: 2, title: "The Bear", time: "Yesterday", action: "Searched" },
     { id: 3, title: "Dune: Part Two", time: "2 days ago", action: "Rated 5/5" },
   ];
 
-  const topTen = watchlist.slice(0, 5); // Just using watchlist for demo
+  const topTen = watchlist.slice(0, 5);
+
+  const [subscriptions, setSubscriptions] = useState([
+    { id: 'netflix', name: "Netflix", logo: "N", active: true, color: "bg-red-600" },
+    { id: 'disney', name: "Disney+", logo: "D", active: true, color: "bg-blue-600" },
+    { id: 'prime', name: "Prime", logo: "P", active: false, color: "bg-cyan-500" },
+    { id: 'hbo', name: "HBO Max", logo: "H", active: true, color: "bg-purple-600" },
+  ]);
 
   // Dynamic Aura Backdrop Color logic
   const topGenre = 'Sci-Fi'; // Mocked derivation
@@ -90,12 +172,38 @@ export default function Profile() {
     }
   };
 
-  const getAvatarFrame = (level: number) => {
-    if (level > 10) return "border-brand shadow-[0_0_30px_rgba(var(--color-brand),0.4)] ring-4 ring-brand/20";
-    return "border-white/20";
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
+
+  const profileUrl = `${window.location.origin}/profile/${user.uid}`;
+
+  const handleShare = async (platform?: string) => {
+    const shareData = {
+      title: `${profileData.displayName}'s Cinematic Profile`,
+      text: `Check out my movie taste and watchlist on StreamFind!`,
+      url: profileUrl,
+    };
+
+    if (platform === 'twitter') {
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareData.text)}&url=${encodeURIComponent(profileUrl)}`, '_blank');
+    } else if (platform === 'whatsapp') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareData.text + ' ' + profileUrl)}`, '_blank');
+    } else if (platform === 'copy') {
+      await navigator.clipboard.writeText(profileUrl);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } else if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        console.log('Share error:', err);
+      }
+    } else {
+      setIsShareModalOpen(true);
+    }
   };
 
-  if (!user) {
+  if (!user || isLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
         <motion.div
@@ -143,27 +251,27 @@ export default function Profile() {
                 animate={{ opacity: 1, y: 0 }}
                 className="relative group shrink-0"
               >
-                <div className={`w-36 h-36 md:w-56 md:h-56 rounded-[48px] overflow-hidden border-[6px] transition-all p-1 bg-surface ${getAvatarFrame(12)}`}>
+                <div className={`w-36 h-36 md:w-56 md:h-56 rounded-[48px] overflow-hidden border-[6px] transition-all p-1 bg-surface ${currentFrame.class}`}>
                   <img 
-                    src={user.photoURL || ""} 
+                    src={profileData.photoURL || user.photoURL || ""} 
                     className="w-full h-full rounded-[40px] object-cover"
-                    alt={user.displayName || ""} 
+                    alt={profileData.displayName || user.displayName || ""} 
                     referrerPolicy="no-referrer"
                   />
                 </div>
-                <motion.div 
-                  whileHover={{ scale: 1.1 }}
-                  className="absolute -bottom-4 -right-4 w-12 h-12 bg-brand rounded-2xl flex items-center justify-center shadow-xl cursor-help"
-                  title="Level 12: Film Legend"
+                <div 
+                  className="absolute bottom-0 right-0 w-12 h-12 bg-surface border border-white/10 rounded-2xl flex items-center justify-center shadow-xl cursor-pointer hover:bg-brand hover:border-brand transition-all group/cam"
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  <Award className="w-6 h-6 text-white" />
-                </motion.div>
+                  <Camera className="w-5 h-5 text-white/40 group-hover/cam:text-white" />
+                  <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleImageUpload} />
+                </div>
               </motion.div>
 
               <div className="flex-1 space-y-4">
                 <div className="flex items-center gap-3">
                   <span className="text-brand font-black text-[10px] tracking-[0.2em] uppercase bg-brand/10 px-3 py-1 rounded-full">
-                    Platinum Member
+                    {profileData.frameId !== 'none' ? `${currentFrame.name} Member` : 'Standard Member'}
                   </span>
                   <div className="flex items-center gap-1 text-white/40 text-[10px] font-black uppercase tracking-widest">
                     <Zap className="w-3 h-3 text-brand" /> {watchStats.streak} Day Streak
@@ -172,30 +280,17 @@ export default function Profile() {
 
                 <div>
                   <h1 className="text-5xl md:text-8xl font-black tracking-tighter uppercase italic leading-[0.8] mb-4">
-                    {user.displayName}
+                    {profileData.displayName || user.displayName}
                   </h1>
                   
                   {/* Bio & Glowing Tags */}
                   <div className="max-w-2xl">
-                    {isEditingBio ? (
-                      <textarea 
-                        autoFocus
-                        onBlur={() => setIsEditingBio(false)}
-                        value={bio}
-                        onChange={(e) => setBio(e.target.value)}
-                        className="w-full bg-black/40 border border-brand/50 rounded-xl p-3 text-sm text-white/80 outline-none h-24 ring-4 ring-brand/5"
-                      />
-                    ) : (
-                      <p 
-                        onClick={() => setIsEditingBio(true)}
-                        className="text-white/60 font-medium text-lg leading-relaxed hover:text-white transition-colors cursor-text group"
-                      >
-                        {bio} <Settings className="w-3 h-3 inline opacity-0 group-hover:opacity-100 mb-1" />
-                      </p>
-                    )}
+                    <p className="text-white/60 font-medium text-lg leading-relaxed">
+                      {profileData.bio}
+                    </p>
 
                     <div className="flex flex-wrap gap-2 mt-6">
-                      {['Neo-Noir', 'Cyberpunk', 'Post-Apocalyptic', 'Synthwave'].map((tag) => (
+                      {profileData.favoriteGenres.map((tag) => (
                         <span key={tag} className="px-4 py-2 rounded-full bg-surface/20 border border-white/10 text-[10px] font-black uppercase tracking-tight text-white/40 hover:text-brand hover:border-brand/40 hover:shadow-[0_0_15px_rgba(var(--color-brand),0.2)] transition-all cursor-default">
                           {tag}
                         </span>
@@ -206,18 +301,24 @@ export default function Profile() {
               </div>
 
               <div className="flex md:flex-col gap-3 shrink-0">
-                <button className="bg-white text-black px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-brand hover:text-white transition-all shadow-xl">
-                  Edit Layout
+                <button 
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="bg-white text-black px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-brand hover:text-white transition-all shadow-xl"
+                >
+                  Edit Profile
                 </button>
                 <div className="flex gap-2">
                    <button 
-                     onClick={() => setPublicProfile(!publicProfile)}
-                     className={`flex-1 p-4 rounded-2xl border transition-all flex items-center justify-center gap-2 ${publicProfile ? 'bg-brand/10 border-brand/20 text-brand' : 'bg-surface/20 border-white/5 text-white/40'}`}
+                     onClick={() => handleSaveProfile({ publicProfile: !profileData.publicProfile })}
+                     className={`flex-1 p-4 rounded-2xl border transition-all flex items-center justify-center gap-2 ${profileData.publicProfile ? 'bg-brand/10 border-brand/20 text-brand' : 'bg-surface/20 border-white/5 text-white/40'}`}
                    >
-                     {publicProfile ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                     <span className="text-[10px] font-black uppercase">{publicProfile ? 'Public' : 'Private'}</span>
+                     {profileData.publicProfile ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                     <span className="text-[10px] font-black uppercase">{profileData.publicProfile ? 'Public' : 'Private'}</span>
                    </button>
-                   <button className="p-4 bg-surface/20 border border-white/5 rounded-2xl text-white/40 hover:text-brand hover:border-brand/20 transition-all">
+                   <button 
+                     onClick={() => handleShare()}
+                     className="p-4 bg-surface/20 border border-white/5 rounded-2xl text-white/40 hover:text-brand hover:border-brand/20 transition-all"
+                   >
                       <Share2 className="w-4 h-4" />
                    </button>
                 </div>
@@ -376,20 +477,20 @@ export default function Profile() {
                </div>
                <div className="space-y-6">
                   {[
-                    { key: 'releases', label: "New in Genre", desc: "Get alerted when a Sci-Fi epic drops." },
+                    { key: 'releases', label: "New Release in Genre", desc: "Get alerted when a favorite genre epic drops." },
                     { key: 'platformExpiry', label: "Leaving Platform", desc: "Don't miss movies exiting your subs." }
                   ].map((item) => (
-                    <div key={item.key} className="flex gap-4 items-start">
-                       <input 
-                         type="checkbox" 
-                         checked={notifs[item.key as keyof typeof notifs]} 
-                         onChange={() => setNotifs({...notifs, [item.key]: !notifs[item.key as keyof typeof notifs]})}
-                         className="mt-1 accent-brand h-4 w-4" 
-                       />
+                    <div key={item.key} className="flex gap-4 items-center justify-between">
                        <div>
                          <p className="text-xs font-black text-white uppercase">{item.label}</p>
                          <p className="text-[10px] text-white/40 mt-1">{item.desc}</p>
                        </div>
+                       <button 
+                        onClick={() => handleSaveProfile({ notifications: { ...profileData.notifications, [item.key]: !profileData.notifications[item.key as keyof typeof profileData.notifications] } })}
+                        className={`w-10 h-5 rounded-full relative transition-all ${profileData.notifications[item.key as keyof typeof profileData.notifications] ? 'bg-brand' : 'bg-white/10'}`}
+                       >
+                          <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${profileData.notifications[item.key as keyof typeof profileData.notifications] ? 'left-6' : 'left-1'}`} />
+                       </button>
                     </div>
                   ))}
                </div>
@@ -424,29 +525,184 @@ export default function Profile() {
                </button>
             </div>
 
-            {/* Achievements/Badges */}
+            {/* Binge Badges / Achievements */}
             <div className="p-8 bg-surface/30 border border-white/5 rounded-[40px] shadow-2xl">
-               <h3 className="text-xs font-black uppercase tracking-widest mb-6">Hall of Fame</h3>
-               <div className="grid grid-cols-4 gap-4">
-                  {[
-                    { icon: Clock, color: "bg-orange-500", label: "Night Owl" },
-                    { icon: Star, color: "bg-yellow-400", label: "Critic" },
-                    { icon: Film, color: "bg-blue-400", label: "Collector" },
-                    { icon: Zap, color: "bg-brand", label: "Loyal" }
-                  ].map((badge) => (
-                    <motion.div 
-                      key={badge.label}
-                      whileHover={{ scale: 1.1, rotate: 5 }}
-                      className="aspect-square rounded-2xl bg-white/5 flex flex-col items-center justify-center gap-2 group cursor-help border border-white/0 hover:border-white/10"
-                      title={badge.label}
-                    >
-                      <badge.icon className={`w-5 h-5 ${badge.color.replace('bg-', 'text-')}`} />
-                    </motion.div>
+               <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xs font-black uppercase tracking-widest">Binge Badges</h3>
+                  <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">3 / 4 Unlocked</span>
+               </div>
+               <div className="space-y-4">
+                  {badges.map((badge) => (
+                    <div key={badge.title} className={`p-4 rounded-2xl border flex items-center justify-between group transition-all ${badge.unlocked ? 'bg-surface/50 border-white/10' : 'bg-black/20 border-dashed border-white/5 opacity-40 grayscale'}`}>
+                       <div className="flex items-center gap-4">
+                          <div className={`p-3 rounded-xl bg-surface border border-white/5 group-hover:scale-110 transition-transform ${badge.color}`}>
+                             <badge.icon className="w-5 h-5" />
+                          </div>
+                          <div>
+                             <p className="text-xs font-black text-white uppercase">{badge.title}</p>
+                             <p className="text-[10px] text-white/30 font-medium">{badge.desc}</p>
+                          </div>
+                       </div>
+                       {badge.unlocked && <CheckCircle2 className="w-4 h-4 text-brand" />}
+                    </div>
                   ))}
                </div>
             </div>
           </div>
         </div>
+
+        {/* Edit Profile Modal */}
+        <AnimatePresence>
+          {isEditModalOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 sm:p-12">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsEditModalOpen(false)}
+                className="absolute inset-0 bg-black/80 backdrop-blur-md"
+              />
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                className="bg-surface border border-white/10 rounded-[40px] w-full max-w-2xl relative z-10 overflow-hidden shadow-2xl"
+              >
+                <div className="p-8 md:p-12 space-y-8">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-3xl font-black uppercase italic tracking-tight">Edit <span className="text-brand">Identity</span></h2>
+                     <button onClick={() => setIsEditModalOpen(false)} className="p-3 bg-white/5 rounded-2xl hover:bg-white/10">
+                        <X className="w-5 h-5" />
+                     </button>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase text-white/40 px-2 tracking-widest">Display Name</label>
+                       <input 
+                         type="text" 
+                         value={profileData.displayName}
+                         onChange={(e) => setProfileData({...profileData, displayName: e.target.value})}
+                         className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-white font-bold focus:border-brand outline-none transition-all"
+                       />
+                    </div>
+
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase text-white/40 px-2 tracking-widest">Cinematic Bio</label>
+                       <textarea 
+                         value={profileData.bio}
+                         onChange={(e) => setProfileData({...profileData, bio: e.target.value})}
+                         className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-white/80 h-32 outline-none focus:border-brand resize-none font-medium"
+                       />
+                    </div>
+
+                    <div className="space-y-4">
+                       <label className="text-[10px] font-black uppercase text-white/40 px-2 tracking-widest">Avatar Frame</label>
+                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          {frames.map((f) => (
+                            <button 
+                              key={f.id}
+                              onClick={() => setProfileData({...profileData, frameId: f.id})}
+                              className={`p-4 rounded-2xl border text-[10px] font-black uppercase tracking-tight transition-all ${profileData.frameId === f.id ? 'bg-brand border-brand text-white shadow-lg shadow-brand/20' : 'bg-black/20 border-white/5 text-white/40 hover:border-white/20'}`}
+                            >
+                              {f.name}
+                            </button>
+                          ))}
+                       </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 flex gap-4">
+                    <button 
+                      onClick={async () => {
+                        const success = await handleSaveProfile(profileData);
+                        if (success) setIsEditModalOpen(false);
+                      }}
+                      disabled={isSaving}
+                      className="flex-1 bg-white text-black py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-brand hover:text-white transition-all disabled:opacity-50"
+                    >
+                      {isSaving ? 'Synchronizing...' : 'Save Changes'}
+                    </button>
+                    <button 
+                      onClick={() => setIsEditModalOpen(false)}
+                      className="px-8 bg-white/5 text-white py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-white/10 transition-all"
+                    >
+                       Cancel
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Share Profile Modal */}
+        <AnimatePresence>
+          {isShareModalOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsShareModalOpen(false)}
+                className="absolute inset-0 bg-black/80 backdrop-blur-md"
+              />
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                className="bg-surface border border-white/10 rounded-[40px] w-full max-w-sm relative z-10 overflow-hidden shadow-2xl"
+              >
+                <div className="p-8 space-y-8">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-xl font-black uppercase italic tracking-tight">Share <span className="text-brand">Profile</span></h2>
+                     <button onClick={() => setIsShareModalOpen(false)} className="p-2 bg-white/5 rounded-xl hover:bg-white/10">
+                        <X className="w-4 h-4" />
+                     </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <button 
+                      onClick={() => handleShare('twitter')}
+                      className="p-6 rounded-3xl bg-black/40 border border-white/5 flex flex-col items-center gap-3 hover:border-blue-400 group transition-all"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-blue-400/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm1.161 17.52h1.833L7.045 4.126H5.078z"/></svg>
+                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Twitter</span>
+                    </button>
+                    <button 
+                      onClick={() => handleShare('whatsapp')}
+                      className="p-6 rounded-3xl bg-black/40 border border-white/5 flex flex-col items-center gap-3 hover:border-green-400 group transition-all"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-green-400/10 flex items-center justify-center text-green-400 group-hover:scale-110 transition-transform">
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.025 3.129l-.694 2.482 2.541-.692c.8.463 1.943.802 3.023.802l.003-.001c3.182 0 5.767-2.587 5.768-5.766 0-3.181-2.586-5.72-5.901-5.72zm3.376 8.263c-.191.538-.946 1.077-1.303 1.135-.357.058-.788.106-2.541-.541-1.752-.647-2.912-2.482-2.999-2.599-.088-.116-.694-.926-.694-1.768 0-.841.439-1.254.597-1.428.157-.174.341-.219.455-.219.113 0 .226.002.325.006.1.004.234-.038.366.273.132.311.454 1.104.494 1.186.04.081.066.177.013.283-.053.106-.08.172-.159.264l-.239.278c-.08.094-.162.196-.069.355.093.159.412.67.882 1.085.607.533 1.116.697 1.275.776.159.079.253.066.347-.042.093-.109.4-.463.506-.621.107-.159.213-.133.359-.079.145.054.918.431 1.076.51.157.079.262.117.299.183.038.066.038.384-.153.922z"/></svg>
+                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/40">WhatsApp</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        readOnly 
+                        value={profileUrl}
+                        className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-[10px] font-mono text-white/40 pr-32 outline-none"
+                      />
+                      <button 
+                        onClick={() => handleShare('copy')}
+                        className={`absolute right-2 top-2 bottom-2 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${copySuccess ? 'bg-green-500 text-white' : 'bg-brand text-white hover:scale-105'}`}
+                      >
+                        {copySuccess ? 'Copied!' : 'Copy Link'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
 
         {/* 5. Social: Personal Reviews/Feed */}
         <div className="mt-20 space-y-12">

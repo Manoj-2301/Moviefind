@@ -47,10 +47,10 @@ service cloud.firestore {
 
     // User Profile
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow create, update: if isOwner(userId) && 
-                              incoming().keys().hasAll(['uid', 'email']) &&
-                              incoming().uid == userId;
+      allow get: if isSignedIn() && (isOwner(userId) || (resource != null && resource.data.publicProfile == true));
+      allow list: if false; // Don't allow listing all users
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
       
       // Watchlist subcollection
       match /watchlist/{movieId} {
